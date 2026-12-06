@@ -1,5 +1,9 @@
 # Hyundai Automotive Assistant (RAG)
 
+Live app: https://hyundai-rag-assistant.onrender.com
+Test login: (create an account, or add one here)
+Note: free hosting may take ~1 minute to wake up and may reset data on restart.
+
 FastAPI + SQLite + BM25 retrieval + Gemini generation, with a single-page responsive UI.
 
 ## Architecture
