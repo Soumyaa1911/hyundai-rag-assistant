@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyundai Assistant</title>
+<style>
+:root{--navy:#002c5f;--blue:#00aad2;--bg:#f4f6f9;--card:#fff;--tx:#1b2430;--mu:#667085;--bd:#e2e6ec}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141c;--card:#171f2a;--tx:#e8edf3;--mu:#98a2b3;--bd:#27313f}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+button,input{font:inherit}.btn{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer}
+.btn.s{background:transparent;color:var(--tx);border:1px solid var(--bd)}.btn:disabled{opacity:.5}
+input[type=email],input[type=password],#msg{width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+.auth{max-width:380px;margin:12vh auto;padding:28px;background:var(--card);border-radius:14px;border:1px solid var(--bd)}
+.auth h1{margin:0 0 4px;color:var(--navy)}.auth input{margin:6px 0}.err{color:#d92d20;min-height:1.3em;font-size:13px}
+header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+header b{font-size:17px;margin-right:auto}header .t{background:none;border:0;color:#cfe3f7;padding:6px 10px;border-radius:6px;cursor:pointer}
+header .t.on{background:rgba(255,255,255,.18);color:#fff}header small{opacity:.7}
+main{max-width:920px;margin:0 auto;padding:16px}.hid{display:none!important}
+#log{display:flex;flex-direction:column;gap:12px;min-height:50vh;padding-bottom:8px}
+.m{padding:10px 14px;border-radius:12px;max-width:100%;overflow-wrap:anywhere}.u{align-self:flex-end;background:var(--navy);color:#fff;max-width:85%}
+.a{background:var(--card);border:1px solid var(--bd)}.m p{margin:.4em 0}.m h4{margin:.6em 0 .2em;color:var(--blue)}
+.tw{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:13.5px}th,td{border:1px solid var(--bd);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--bg)}
+sup.c{background:var(--blue);color:#fff;border-radius:4px;padding:0 4px;font-size:10px;margin-left:2px}
+details{font-size:12.5px;color:var(--mu);margin-top:6px}details div{margin:4px 0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.chip{background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:99px;padding:6px 12px;cursor:pointer;font-size:13px}
+.bar{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:10px 0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.st{padding:2px 8px;border-radius:99px;font-size:12px}.ready{background:#d1fadf;color:#05603a}.processing{background:#fef0c7;color:#93370d}.failed{background:#fee4e2;color:#b42318}
+.row{display:grid;grid-template-columns:2fr 1fr 1.2fr 1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--bd)}
+@media(max-width:640px){.row{grid-template-columns:1fr 1fr}.row.h{display:none}}
+</style></head><body>
+<div id="auth" class="auth"><h1>Hyundai Assistant</h1><div style="color:var(--mu)" id="at">Sign in to continue</div>
+<input id="em" type="email" placeholder="Email" autocomplete="username"><input id="pw" type="password" placeholder="Password (min 8 chars)" autocomplete="current-password">
+<div class="err" id="ae"></div><button class="btn" id="ab" style="width:100%">Sign in</button>
+<p style="text-align:center"><a href="#" id="sw">Create an account</a></p></div>
+<div id="app" class="hid"><header><b>🚗 Hyundai Assistant</b><button class="t on" data-t="chat">Chat</button><button class="t" data-t="docs">Brochures</button><small id="who"></small><button class="t" id="out">Sign out</button></header>
+<main><section id="chat"><div class="chips" id="chips"></div><div id="log"></div>
+<div class="bar"><input id="msg" placeholder="Ask about Hyundai vehicles…"><button class="btn" id="send">Send</button></div></section>
+<section id="docs" class="hid"><div class="card"><b>Upload brochure (PDF)</b><div style="margin-top:8px"><input type="file" id="f" accept="application/pdf" multiple> <button class="btn" id="up">Upload</button></div><div class="err" id="de"></div></div>
+<div class="card"><div class="row h"><b>Document</b><b>Model</b><b>Uploaded</b><b>Status</b><span></span></div><div id="dl"></div></div></section></main></div>
+<script>
+const $=s=>document.querySelector(s);let T=localStorage.t,reg=false,hist=[],poll;
+const api=async(p,o={})=>{o.headers={...(o.headers||{}),...(T?{Authorization:'Bearer '+T}:{})};const r=await fetch('/api/'+p,o);
+ if(r.status==401&&T){logout();throw Error('Session expired')}const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.detail||'Request failed');return j};
+const jpost=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function md(t){const L=esc(t).split('\n');let o='',i=0;const inl=s=>s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[S(\d+)\]/g,'<sup class=c>S$1</sup>');
+ while(i<L.length){const l=L[i];
+  if(/^\s*\|/.test(l)&&/^\s*\|?[\s:-]+\|/.test(L[i+1]||'')){const r=[];while(i<L.length&&/^\s*\|/.test(L[i]))r.push(L[i++]);
+   const c=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(z=>inl(z.trim()));
+   o+='<div class=tw><table><thead><tr>'+c(r[0]).map(z=>`<th>${z}</th>`).join('')+'</tr></thead><tbody>'+r.slice(2).map(x=>'<tr>'+c(x).map(z=>`<td>${z}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>';continue}
+  if(/^\s*[-*] /.test(l)){const it=[];while(i<L.length&&/^\s*[-*] /.test(L[i]))it.push(L[i++].replace(/^\s*[-*] /,''));o+='<ul>'+it.map(x=>`<li>${inl(x)}</li>`).join('')+'</ul>';continue}
+  if(/^#{1,4} /.test(l))o+=`<h4>${inl(l.replace(/^#+ /,''))}</h4>`;else if(l.trim())o+=`<p>${inl(l)}</p>`;i++}return o}
+function show(){const on=!!T;$('#auth').classList.toggle('hid',on);$('#app').classList.toggle('hid',!on);if(on){loadDocs();$('#who').textContent=localStorage.e||''}}
+function logout(){T=null;localStorage.removeItem('t');clearInterval(poll);hist=[];$('#log').innerHTML='';show()}
+$('#sw').onclick=e=>{e.preventDefault();reg=!reg;$('#ab').textContent=reg?'Create account':'Sign in';$('#sw').textContent=reg?'Have an account? Sign in':'Create an account';$('#ae').textContent=''};
+$('#ab').onclick=async()=>{try{const r=await jpost(reg?'register':'login',{email:$('#em').value,password:$('#pw').value});T=r.token;localStorage.t=T;localStorage.e=r.email;$('#pw').value='';show()}catch(e){$('#ae').textContent=e.message}};
+$('#pw').onkeydown=e=>{if(e.key=='Enter')$('#ab').click()};$('#out').onclick=logout;
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x==b));$('#chat').classList.toggle('hid',b.dataset.t!='chat');$('#docs').classList.toggle('hid',b.dataset.t!='docs')});
+async function loadDocs(){try{const d=await api('documents');$('#dl').innerHTML=d.length?d.map(x=>`<div class=row><div>${esc(x.name)}<br><small style="color:var(--mu)">${x.pages?x.pages+' pages':''}${x.error?esc(x.error):''}</small></div><div>${esc(x.model)} <a href=# onclick="ren(${x.id});return false" title="Edit model">✎</a></div><div>${new Date(x.uploaded).toLocaleString()}</div><div><span class="st ${x.status}">${x.status}</span></div><button class="btn s" onclick="del(${x.id})">Delete</button></div>`).join(''):'<p style="color:var(--mu)">No brochures yet. Upload a PDF to begin.</p>';
+ clearInterval(poll);if(d.some(x=>x.status=='processing'))poll=setInterval(loadDocs,2000)}catch(e){}}
+window.del=async i=>{if(confirm('Delete this brochure and its index?')){await api('documents/'+i,{method:'DELETE'});loadDocs()}};
+window.ren=async i=>{const m=prompt('Vehicle model for this brochure:');if(m){await api('documents/'+i,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m})});loadDocs()}};
+$('#up').onclick=async()=>{$('#de').textContent='';for(const f of $('#f').files){const fd=new FormData();fd.append('file',f);try{await api('documents',{method:'POST',body:fd})}catch(e){$('#de').textContent=f.name+': '+e.message}}$('#f').value='';loadDocs()};
+['List all features of the Hyundai Alcazar','Compare Alcazar vs Creta: engine, safety, comfort, technology','Compare the Alcazar variants','Should I buy an i20 or an Aura?'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>{$('#msg').value=q;send()};$('#chips').append(b)});
+function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;$('#log').append(d);d.scrollIntoView({block:'end'});return d}
+async function send(){const q=$('#msg').value.trim();if(!q)return;$('#msg').value='';$('#send').disabled=true;add('u',esc(q));const w=add('a','Thinking…');
+ try{const r=await jpost('chat',{message:q,history:hist});hist.push({role:'user',content:q},{role:'assistant',content:r.answer});
+  w.innerHTML=md(r.answer)+(r.sources.length?`<details><summary>Sources (${r.sources.length})</summary>${r.sources.map(s=>`<div><b>${s.id}</b> ${esc(s.doc)} · ${esc(s.model)} · p.${s.page}<br>“${esc(s.snippet)}…”</div>`).join('')}</details>`:'')}
+ catch(e){w.textContent='Error: '+e.message}$('#send').disabled=false}
+$('#send').onclick=send;$('#msg').onkeydown=e=>{if(e.key=='Enter')send()};show();
+</script></body></html>
